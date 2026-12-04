@@ -1,0 +1,15 @@
+dn: CN=svc_sql,OU=Service,DC=example,DC=local
+objectClass: user
+sAMAccountName: svc_sql
+userAccountControl: 512
+servicePrincipalName: MSSQLSvc/db01.example.local:1433
+
+dn: CN=jdoe,OU=Users,DC=example,DC=local
+objectClass: user
+sAMAccountName: jdoe
+userAccountControl: 4194816
+
+dn: CN=oldsrv,DC=example,DC=local
+objectClass: user
+sAMAccountName: oldsrv
+userAccountControl: 524800

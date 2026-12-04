@@ -1,122 +1,77 @@
 <p align="center">
-  <img src="assets/logo.png" width="280" alt="AD Misconfiguration Scanner Logo">
+  <img src="assets/logo.png" width="260" alt="AD Misconfiguration Scanner">
+</p>
+
+<h1 align="center">AD Misconfiguration Scanner</h1>
+
+<p align="center">
+Reads an Active Directory LDAP dump and surfaces the usual wins: Kerberoasting,
+AS-REP roasting, dangerous delegation, weak account flags and a loose machine
+account quota.
+</p>
+
+<p align="center">
+<img alt="python" src="https://img.shields.io/badge/python-3.8%2B-blue">
+<img alt="deps" src="https://img.shields.io/badge/dependencies-none-success">
+<img alt="tests" src="https://img.shields.io/badge/tests-15%20passing-success">
+<img alt="license" src="https://img.shields.io/badge/license-MIT-lightgrey">
 </p>
 
 ---
 
-# AD Misconfiguration Scanner
-Lightweight Active Directory enumeration & misconfiguration detection tool for authorized security assessments.
+The old version shelled out to a handful of tools and counted lines. This splits
+the work in two: collection (still just ldapsearch / impacket / netexec) and
+analysis. The analysis is the part that matters, and it runs on a saved dump, so
+you can pull the directory once and re-run the checks offline as often as you
+like.
 
----
-# Overview
+No Python packages to install - only the external AD tools, and only if you use
+`run`.
 
-**AD Misconfig Scanner** is a Bash-based automation script designed to quickly identify common Active Directory weaknesses such as:
-* Service accounts (SPN exposure)
-* AS-REP roastable users (no pre-authentication)
-* SMB shares and permissions
-* RID-based user enumeration
-
-Built for **speed, simplicity, and practical pentest usage**.
-
----
-
-# Features
-* LDAP SPN enumeration
-* Kerberos AS-REP roasting detection
-* SMB enumeration (shares, users, policies)
-* RID brute-force discovery
-* NetExec integration
-* JSON + HTML reporting
-* Clean and structured output
----
-# Installation
-```
-git clone https://github.com/ikpehlivan/ad-misconfig-scanner.git
-cd ad-misconfig-scanner
-chmod +x ad-misconfig-scanner.sh
+## Two ways to use it
 
 ```
+# analyze output you already captured (no network, no external tools)
+python3 ad_misconfig.py analyze -l ldap.txt
+python3 ad_misconfig.py analyze -l ldap.txt -a getnpusers.txt -q 10 --json
 
-# Requirements
-* Linux (Kali/Ubuntu recommended)
-* Bash 4+
- 
-
-Install dependencies:
+# collect and analyze in one go (needs ldapsearch / impacket-GetNPUsers / nxc)
+python3 ad_misconfig.py run -t 10.0.0.1 -d corp.local -u user -p 'Passw0rd'
 ```
 
-sudo apt update && sudo apt install -y ldap-utils python3-pip
+`analyze` wants an `ldapsearch`/LDIF dump (the LDIF parser handles folded lines
+and base64 values). `-a` adds impacket-GetNPUsers output for AS-REP results, and
+`-q` takes the `ms-DS-MachineAccountQuota` value if you have it.
 
-pip3 install impacket
-pipx install netexec
-pipx install enum4linux-ng
-
-```
-
----
-
-# Usage
-```bash
-./ad-misconfig-scanner.sh \
--t <target_ip> \
--d <domain> \
--u <username> \
--p <password>
+## Example
 
 ```
+$ python3 ad_misconfig.py analyze -l samples/ldap-sample.txt
 
-Example
-
-```bash
-./ad-misconfig-scanner.sh -t 192.168.1.10 -d corp.local -u pentest -p password123
-
+[critical] oldsrv              unconstrained-delegation
+           User account trusted for unconstrained delegation - can capture TGTs
+           of anyone who authenticates to it.
+[high    ] svc_sql             kerberoastable
+           user account exposes SPN(s): MSSQLSvc/db01.example.local:1433
+[high    ] jdoe                asrep-roastable
+           Kerberos pre-auth disabled (DONT_REQ_PREAUTH).
 ```
 
----
+(`samples/ldap-sample.txt` is a made-up directory for the demo.)
 
+## What it flags
 
-Output
-Results are saved in a timestamped directory:
+- **Kerberoastable** - user accounts (not computers) with an SPN
+- **AS-REP roastable** - `DONT_REQ_PREAUTH`, or an account that gave up a hash to GetNPUsers
+- **Unconstrained / constrained delegation** - `TRUSTED_FOR_DELEGATION`,
+  `TRUSTED_TO_AUTH_FOR_DELEGATION`, `msDS-AllowedToDelegateTo`
+- **PASSWD_NOTREQD** - possible blank password
+- **Reversible encryption** and **DES-only** keys
+- **Password never expires**
+- **adminCount=1** - privileged accounts worth protecting
+- **ms-DS-MachineAccountQuota > 0** - any user can add machines (RBCD)
 
-```
-scan_XXXXXXXX/
-├── ldap_spn.txt
-├── asrep.txt
-├── asrep_hashes.txt
-├── smb_enum.txt
-├── nxc_shares.txt
-├── rid.txt
-├── report.json
-└── report.html
-```
+Disabled accounts are kept out of the roasting results so you aren't chasing
+dead ends. Exit status is 2 for a high/critical finding, 1 for medium.
 
----
-# Report Example
-* SPN Accounts: 12
-* AS-REP Roastable Users: 3
-
----
-
-# Use Cases
-* Internal pentest engagements
-* Active Directory lab environments
-* Red team reconnaissance
-* Security misconfiguration audits
-
----
-# Roadmap
-* [ ] Anonymous scan mode
-* [ ] BloodHound export
-* [ ] Multi-target scanning
-* [ ] Plugin-based architecture
-* [ ] Parallel execution
----
-
-# Disclaimer
-This tool is intended for **authorized security testing and educational purposes only**.
-The user is responsible for complying with all applicable laws and regulations.
-Do not use this tool on systems you do not own or have explicit permission to test.
-
----
-# Author
-ikpehlivan
+Run it only against domains you're authorised to assess.

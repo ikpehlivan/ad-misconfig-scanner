@@ -1,0 +1,2 @@
+# No Python dependencies. The `run` subcommand optionally calls ldapsearch,
+# impacket-GetNPUsers and netexec (nxc) if they are installed.
